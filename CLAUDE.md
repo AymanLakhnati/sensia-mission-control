@@ -144,9 +144,9 @@ Tables: `runs`, `events`, `approvals`, `deals`, `audit_log`, plus `clients`, `kp
 | `FAST_MODEL` | `claude-haiku-5-5` | Cheap, quick subtasks |
 
 ## Run commands
-Run from the repo root (`C:\dev\sensia`; keep it outside OneDrive).
+Run from the repo root. Keep the folder outside cloud-synced directories.
 ```
-make setup   # create backend/.venv, install backend and frontend dependencies
+make setup   # install dependencies (make dev does this by itself when needed)
 make dev     # backend :8000 and frontend :3000 together (Ctrl+C stops both)
 make test    # backend tests
 make dev API_PORT=8010   # if something else already uses port 8000

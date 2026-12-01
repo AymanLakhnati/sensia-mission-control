@@ -49,7 +49,7 @@ export function MissionProvider({ children }: { children: ReactNode }) {
         api.runs(20),
       ]);
       const before = seen.current;
-      if (before) {
+      if (before && window.location.pathname !== "/demo") {
         const newApprovals = pending.filter((a) => !before.approvals.has(a.id));
         if (newApprovals.length) {
           toast.warning(`${newApprovals.length} action(s) waiting for approval`, {
