@@ -1,0 +1,16 @@
+{
+  "lighthouseResult": {
+    "categories": {
+      "performance": {"score": 0.42},
+      "seo": {"score": 0.92},
+      "accessibility": {"score": 0.78},
+      "best-practices": {"score": null}
+    },
+    "audits": {
+      "largest-contentful-paint": {"numericValue": 4123.6},
+      "cumulative-layout-shift": {"numericValue": 0.2345},
+      "total-blocking-time": {"numericValue": 150.2},
+      "total-byte-weight": {"numericValue": 2048000}
+    }
+  }
+}
