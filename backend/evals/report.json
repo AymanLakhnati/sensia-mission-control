@@ -1,5 +1,5 @@
 {
-  "ran_at": "2026-12-01T03:47:02.742+00:00",
+  "ran_at": "2026-12-01T03:57:07.981+00:00",
   "mode": "mock",
   "cases_passed": 5,
   "cases_total": 5,
@@ -7,7 +7,7 @@
   "checks_total": 67,
   "pass_rate": 1.0,
   "avg_steps": 4.2,
-  "avg_latency_seconds": 2.14,
+  "avg_latency_seconds": 1.86,
   "tokens": 0,
   "cost_usd": 0.0,
   "results": [
@@ -33,7 +33,7 @@
       "outcome": "completed",
       "steps": 7,
       "tokens": 0,
-      "latency_seconds": 3.86,
+      "latency_seconds": 2.32,
       "cost_usd": 0.0,
       "passed": true,
       "checks": [
@@ -117,7 +117,7 @@
       "outcome": "completed",
       "steps": 5,
       "tokens": 0,
-      "latency_seconds": 3.67,
+      "latency_seconds": 3.13,
       "cost_usd": 0.0,
       "passed": true,
       "checks": [
@@ -201,7 +201,7 @@
       "outcome": "completed",
       "steps": 4,
       "tokens": 0,
-      "latency_seconds": 2.95,
+      "latency_seconds": 3.64,
       "cost_usd": 0.0,
       "passed": true,
       "checks": [

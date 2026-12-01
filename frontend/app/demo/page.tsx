@@ -29,7 +29,7 @@ export default function DemoPage() {
             <motion.line
               key={a.name}
               x1="50" y1="50" x2={a.x} y2={a.y}
-              stroke="#22d3ee" strokeOpacity="0.5" strokeWidth="1" vectorEffect="non-scaling-stroke"
+              stroke="#22d3ee" strokeOpacity="0.5" strokeWidth="0.3"
               initial={{ pathLength: 0, opacity: 0 }}
               animate={{ pathLength: 1, opacity: 1 }}
               transition={at(1 + i * 0.45)}
@@ -53,7 +53,7 @@ export default function DemoPage() {
             initial={{ opacity: 0, scale: 0, rotate: -90 }}
             animate={{ opacity: 1, scale: 1, rotate: 0 }}
             transition={at(4.5, 0.9)}
-            className="alarm grid size-24 place-items-center border-2 border-signal bg-signal/20"
+            className="alarm grid size-24 place-items-center border-2 border-signal bg-[#3a0f1c]"
             style={{ clipPath: "polygon(25% 5%, 75% 5%, 100% 50%, 75% 95%, 25% 95%, 0 50%)" }}
           >
             <ShieldAlert className="size-9 text-signal" />
