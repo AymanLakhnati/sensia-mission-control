@@ -84,6 +84,23 @@ Tables: `runs`, `events`, `approvals`, `deals`, `audit_log`, plus `clients`, `kp
 - Demo trace (from `backend/`): `.venv\Scripts\python -m app.run lead-hot --url https://example.com`
   (`all` runs every case).
 
+## API (`backend/app/`)
+`main.py` (routes), `runner.py` (background runs and live stream), `metrics.py`, `evals.py`.
+
+| Endpoint | Notes |
+|---|---|
+| `GET /api/health`, `GET /api/cases` | mode and models; five invented demo cases |
+| `POST /api/runs` | `case_id` or `text`; optional `url`, `competitors`, sender fields. Returns `run_id` |
+| `GET /api/runs`, `GET /api/runs/{id}` | list; one run with events and approvals |
+| `GET /api/runs/{id}/stream` | SSE, one named event per type. **Client must close on `run_finished`**, or EventSource reconnects and replays |
+| `GET /api/approvals`, `POST /api/approvals/{id}/decision` | approve runs the write at once; `edited_body` allowed; second decision is 409 and logged |
+| `GET /api/metrics`, `GET /api/kpis`, `GET /api/audit` | read-only |
+| `POST /api/evals/run` | five cases in a temporary database; uses real tokens in LIVE mode |
+
+- No authentication (local demo); the approver name is self-declared.
+- Hours saved is an estimate; the assumptions are in `metrics.py` and returned by the API.
+- EUR and USD budgets are converted at fixed demo rates (`seed.AED_PER_UNIT`).
+
 ## Conventions
 - Python: type hints everywhere; Pydantic models at every boundary; parameterised SQL only.
 - TypeScript: strict mode, no `any`; server components by default.

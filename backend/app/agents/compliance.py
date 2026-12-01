@@ -11,26 +11,27 @@ RISK_PER_ISSUE = 25
 SIGNATURE = "Sensia Growth Team"
 
 MONEY = re.compile(
-    r"(?:\b(?:AED|USD|EUR|GBP)|[$€£])\s?\d|\d\s?(?:AED\b|USD\b|EUR\b|GBP\b|dirhams?\b|[$€£])", re.IGNORECASE
+    r"(?:\b(?:AED|USD|EUR|GBP)|[$€£])\s?\d|\d\s?(?:AED\b|USD\b|EUR\b|GBP\b|dirhams?\b|euros?\b|[$€£])", re.IGNORECASE
 )
-GUARANTEE = re.compile(r"guarant|garanti|we promise|nous promettons|assured results", re.IGNORECASE)
+GUARANTEE = re.compile(r"guarant|garant[ií]|we promise|te prometemos|nous promettons|assured results", re.IGNORECASE)
 NUMBER = re.compile(r"(\d+(?:,\d{3})*(?:\.\d+)?)(\s?[kKM]\b)?")
 ALWAYS_ALLOWED = set(range(0, 32)) | {90, 100, 2025, 2026, 2027}  # counts, days, years
 
 STOPWORDS = {
     "en": {"the", "and", "your", "you", "we", "is", "of", "to", "for", "with", "our"},
     "fr": {"le", "la", "les", "et", "votre", "vous", "nous", "est", "de", "des", "pour", "avec"},
+    "es": {"el", "los", "y", "su", "usted", "es", "para", "con", "que", "una", "por", "hola", "gracias"},
 }
 
-# Words that show an email really refers to a finding of that kind (English and French).
+# Words that show an email really refers to a finding of that kind (English, French, Spanish).
 FINDING_WORDS = {
-    "https": ("https",), "title": ("title", "titre"),
-    "meta_description": ("meta description", "méta description", "méta-description"),
-    "viewport": ("viewport", "mobile"), "h1": ("h1", "heading", "titre principal"),
-    "lang": ("language", "langue"), "hreflang": ("hreflang",), "canonical": ("canonical", "canonique"),
-    "open_graph": ("open graph",), "structured_data": ("structured data", "données structurées", "json-ld"),
+    "https": ("https",), "title": ("title", "titre", "título"),
+    "meta_description": ("meta description", "méta description", "méta-description", "meta descripción", "metadescripción"),
+    "viewport": ("viewport", "mobile", "móvil"), "h1": ("h1", "heading", "titre principal", "encabezado"),
+    "lang": ("language", "langue"), "hreflang": ("hreflang",), "canonical": ("canonical", "canonique", "canónica"),
+    "open_graph": ("open graph",), "structured_data": ("structured data", "données structurées", "datos estructurados", "json-ld"),
     "image_alt": ("alt text", "texte alternatif", "attribut alt"), "robots_txt": ("robots.txt",),
-    "sitemap": ("sitemap", "plan de site"), "response_time": ("respond", "réponse"),
+    "sitemap": ("sitemap", "plan de site", "mapa del sitio"), "response_time": ("respond", "réponse"),
     "html_weight": ("html",), "pagespeed": ("pagespeed", "performance"),
     "lcp": ("largest contentful", "lcp"), "cls": ("layout shift", "cls"), "tbt": ("blocking", "bloqu"),
 }
@@ -104,7 +105,7 @@ def check_draft(tool: str, args: dict[str, Any], expected: dict[str, Any]) -> li
         issues.append(f"Not signed '{SIGNATURE}'.")
 
     language = detect_language(args.get("body", ""))
-    if expected["language"] in ("en", "fr", "ar") and language != expected["language"]:
+    if expected["language"] in STOPWORDS.keys() | {"ar"} and language != expected["language"]:
         issues.append(f"Written in '{language}', expected '{expected['language']}'.")
     if GUARANTEE.search(body):
         issues.append("Contains a guarantee or promise.")

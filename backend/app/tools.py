@@ -14,7 +14,7 @@ from typing import Any
 from pydantic import ValidationError
 
 from app import audit, db, kpis, models
-from app.seed import PLAYBOOK
+from app.seed import AED_PER_UNIT, PLAYBOOK
 
 
 @dataclass(frozen=True)
@@ -68,9 +68,12 @@ def _get_playbook(args: models.GetPlaybookArgs) -> dict[str, Any]:
 def _score_lead(args: models.ScoreLeadArgs) -> dict[str, Any]:
     """Apply the playbook's points in Python, so the arithmetic is never a model's guess."""
     rules = PLAYBOOK["qualification"]
-    budget = args.budget_aed_monthly
+    stated = args.budget_monthly
+    budget = None if stated is None else round(stated * AED_PER_UNIT[args.currency])
     tier = None if budget is None else next(t for t in rules["budget_aed_monthly"] if budget >= t["min"])
-    label = "Budget not stated" if budget is None else f"Budget AED {budget:,}/month"
+    label = "Budget not stated" if budget is None else f"Budget {args.currency} {stated:,}/month"
+    if budget is not None and args.currency != "AED":
+        label += f" (about AED {budget:,} at a fixed demo rate)"
     breakdown = [{"criterion": label, "points": tier["points"] if tier else 0}]
     for signal, points in rules["signals"].items():
         earned = points if getattr(args, signal) else 0

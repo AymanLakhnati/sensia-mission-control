@@ -5,7 +5,9 @@ import sqlite3
 import uuid
 from collections.abc import Iterator
 from contextlib import contextmanager
+from contextvars import ContextVar
 from datetime import datetime, timezone
+from pathlib import Path
 from typing import Any
 
 from app.config import get_settings
@@ -57,13 +59,27 @@ BEGIN SELECT RAISE(ABORT, 'audit_log is append-only'); END;
 
 
 def now() -> str:
-    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+    return datetime.now(timezone.utc).isoformat(timespec="milliseconds")
+
+
+# Set only by the eval suite, so test runs never touch real runs, approvals or metrics.
+# A ContextVar follows each asyncio task and worker thread, unlike an environment variable.
+_override: ContextVar[Path | None] = ContextVar("db_override", default=None)
+
+
+@contextmanager
+def use_database(path: Path) -> Iterator[None]:
+    token = _override.set(path)
+    try:
+        yield
+    finally:
+        _override.reset(token)
 
 
 @contextmanager
 def connect() -> Iterator[sqlite3.Connection]:
     """A short-lived autocommit connection. Use transaction() to group writes."""
-    conn = sqlite3.connect(get_settings().db_path, isolation_level=None, timeout=10)
+    conn = sqlite3.connect(_override.get() or get_settings().db_path, isolation_level=None, timeout=10)
     conn.row_factory = sqlite3.Row
     try:
         yield conn
@@ -133,16 +149,31 @@ def create_approval(
     return get_approval(approval_id)
 
 
-def decide_approval(approval_id: str, approve: bool, decided_by: str = "human") -> Approval:
-    """Move pending -> approved | rejected. Only works once."""
+def decide_approval(
+    approval_id: str,
+    approve: bool,
+    decided_by: str = "human",
+    new_args: dict[str, Any] | None = None,
+) -> Approval:
+    """Move pending -> approved | rejected, optionally saving a human edit. Only works once."""
     status = "approved" if approve else "rejected"
     with transaction() as conn:
+        row = conn.execute("SELECT args, review FROM approvals WHERE id = ?", (approval_id,)).fetchone()
         changed = conn.execute(
             "UPDATE approvals SET status = ?, decided_at = ? WHERE id = ? AND status = 'pending'",
             (status, now(), approval_id),
         ).rowcount
         if changed != 1:
             raise ValueError(f"approval {approval_id} does not exist or is already decided")
+        if new_args is not None:
+            review = json.loads(row["review"]) if row["review"] else {}
+            review.update(edited_by=decided_by)  # the verdict applied to the earlier text
+            conn.execute(
+                "UPDATE approvals SET args = ?, review = ? WHERE id = ?",
+                (json.dumps(new_args), json.dumps(review), approval_id),
+            )
+            log_audit(conn, decided_by, "approval.edited",
+                      {"id": approval_id, "before": json.loads(row["args"]), "after": new_args})
         log_audit(conn, decided_by, f"approval.{status}", {"id": approval_id})
     return get_approval(approval_id)
 
@@ -181,3 +212,68 @@ def add_event(run_id: str, type_: str, agent: str, data: dict[str, Any]) -> None
             (run_id, type_, json.dumps(payload, default=str), now()),
         )
         log_audit(conn, agent, f"event.{type_}", data, run_id)
+
+
+# --- reads for the API ---
+
+
+def _rows(sql: str, params: tuple = ()) -> list[dict[str, Any]]:
+    with connect() as conn:
+        return [dict(r) for r in conn.execute(sql, params)]
+
+
+def list_runs(limit: int) -> list[dict[str, Any]]:
+    return _rows("SELECT * FROM runs ORDER BY created_at DESC, rowid DESC LIMIT ?", (limit,))
+
+
+def get_run(run_id: str) -> dict[str, Any] | None:
+    rows = _rows("SELECT * FROM runs WHERE id = ?", (run_id,))
+    return rows[0] if rows else None
+
+
+def get_events(run_id: str) -> list[dict[str, Any]]:
+    """Stored events in the same shape as the live stream."""
+    events = []
+    for row in _rows("SELECT * FROM events WHERE run_id = ? ORDER BY id", (run_id,)):
+        data = json.loads(row["payload"])
+        agent = data.pop("agent")
+        if row["type"] == "agent_thinking":
+            data = {"delta": data["text"]}
+        events.append({"type": row["type"], "run_id": run_id, "agent": agent, "data": data})
+    return events
+
+
+def list_approvals(status: str | None = None, run_id: str | None = None) -> list[Approval]:
+    sql = ("SELECT * FROM approvals WHERE (?1 IS NULL OR status = ?1) AND (?2 IS NULL OR run_id = ?2)"
+           " ORDER BY created_at DESC, rowid DESC")
+    with connect() as conn:
+        return [_to_approval(r) for r in conn.execute(sql, (status, run_id))]
+
+
+def list_audit(limit: int, run_id: str | None = None) -> list[dict[str, Any]]:
+    rows = _rows(
+        "SELECT * FROM audit_log WHERE (?1 IS NULL OR run_id = ?1) ORDER BY id DESC LIMIT ?2",
+        (run_id, limit),
+    )
+    return [{**r, "detail": json.loads(r["detail"])} for r in rows]
+
+
+def interrupt_stale_runs() -> int:
+    """A run still marked running at startup died with the previous process."""
+    with connect() as conn:
+        return conn.execute(
+            "UPDATE runs SET status = 'failed', finished_at = ? WHERE status = 'running'", (now(),)
+        ).rowcount
+
+
+def cache_put(key: str, value: dict[str, Any]) -> None:
+    with connect() as conn:
+        conn.execute(
+            "INSERT OR REPLACE INTO cache (key, value, stored_at) VALUES (?,?,strftime('%s','now'))",
+            (key, json.dumps(value)),
+        )
+
+
+def cache_get(key: str) -> dict[str, Any] | None:
+    rows = _rows("SELECT value FROM cache WHERE key = ?", (key,))
+    return json.loads(rows[0]["value"]) if rows else None

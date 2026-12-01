@@ -112,3 +112,16 @@ def query_kpis(client: str, start: date, end: date) -> dict[str, Any]:
         "daily": daily,
         "anomalies": sorted(anomalies, key=lambda a: -abs(a["z"])),
     }
+
+
+def channel_series(client: str) -> list[dict[str, Any]]:
+    """One row per day and channel, for charts."""
+    with db.connect() as conn:
+        return [
+            dict(r)
+            for r in conn.execute(
+                "SELECT day AS date, channel, sessions, spend_aed, conversions, revenue_aed"
+                " FROM kpi_daily WHERE client = ? ORDER BY day, channel",
+                (client,),
+            )
+        ]

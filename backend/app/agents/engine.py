@@ -199,7 +199,7 @@ async def _analyst_flow(ctx: RunContext, case: Case, category: str, language: st
 
 async def run_case(
     case: Case, listener: Listener | None = None, llm: LLM | None = None,
-    timeout: float = RUN_TIMEOUT_SECONDS,
+    timeout: float = RUN_TIMEOUT_SECONDS, run_id: str | None = None,
 ) -> dict[str, Any]:
     """Run one request from start to finish. Always returns; never raises for agent errors."""
     settings = get_settings()
@@ -207,7 +207,7 @@ async def run_case(
     if llm is None:
         llm = MockLLM(case) if settings.mock_mode else LiveLLM(settings.anthropic_api_key)
     mode = "mock" if settings.mock_mode else "live"
-    run_id = db.create_run(f"{case.id}: {case.title}", mode)
+    run_id = run_id or db.create_run(f"{case.id}: {case.title}", mode)
     ctx = RunContext(run_id=run_id, llm=llm, settings=settings, listener=listener)
     ctx.emit("run_started", "orchestrator", case=case.id, mode=mode, title=case.title, url=case.url)
     category = None

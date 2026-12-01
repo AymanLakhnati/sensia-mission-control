@@ -23,6 +23,41 @@ class Approval(BaseModel):
     executed_at: str | None = None
 
 
+class RunRequest(BaseModel):
+    """Start a run from a demo case or from free text."""
+
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    case_id: str | None = None
+    text: str | None = Field(default=None, min_length=5, max_length=8000)
+    url: str | None = Field(default=None, max_length=2000)
+    competitors: list[str] = Field(default_factory=list, max_length=2)
+    # Free text only: who sent it, as a form or mail header would tell us.
+    sender_name: str | None = Field(default=None, max_length=200)
+    sender_email: str | None = Field(default=None, pattern=EMAIL_PATTERN)
+    company: str | None = Field(default=None, max_length=200)
+
+    @model_validator(mode="after")
+    def one_source(self) -> "RunRequest":
+        if bool(self.case_id) == bool(self.text):
+            raise ValueError("send exactly one of case_id or text")
+        return self
+
+
+class Decision(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    decision: Literal["approve", "reject"]
+    approver: str = Field(min_length=2, max_length=100)
+    edited_body: str | None = Field(default=None, min_length=1, max_length=20000)
+
+    @model_validator(mode="after")
+    def edit_only_when_approving(self) -> "Decision":
+        if self.edited_body is not None and self.decision != "approve":
+            raise ValueError("edited_body is only allowed with approve")
+        return self
+
+
 class ToolArgs(BaseModel):
     """Base for tool arguments: reject unknown fields, trim whitespace."""
 
@@ -61,7 +96,8 @@ class CompetitorSnapshotArgs(ToolArgs):
 
 
 class ScoreLeadArgs(ToolArgs):
-    budget_aed_monthly: int | None = Field(default=None, ge=0, description="Null if not stated")
+    budget_monthly: int | None = Field(default=None, ge=0, description="As stated; null if not stated")
+    currency: Literal["AED", "EUR", "USD"] = Field(default="AED", description="Currency as stated")
     live_business: bool
     clear_need: bool
     decision_maker: bool

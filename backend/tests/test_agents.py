@@ -3,29 +3,13 @@ import json
 from types import SimpleNamespace
 
 import pytest
-import respx
 
-from app import db, pagespeed
+from app import db
 from app.agents import compliance, guard
-from app.agents.cases import CASES
+from app.agents.cases import CASES, custom_case
 from app.agents.engine import run_case
 from app.agents.llm import LiveLLM, ToolCall, Turn
 from app.agents.mock import MockLLM
-
-
-@pytest.fixture(autouse=True)
-def fast_mock(monkeypatch):
-    monkeypatch.setenv("MOCK_DELAY_SCALE", "0")
-
-
-@pytest.fixture
-def web():
-    """A fake website and a rate-limited PageSpeed."""
-    with respx.mock(assert_all_called=False) as router:
-        router.get("https://example.com").respond(200, text="<html lang='en'><title>Shop</title></html>")
-        router.get(url__startswith="https://example.com/").respond(404)
-        router.get(url__startswith=pagespeed.API_URL).respond(429)
-        yield router
 
 
 def run(case_id: str, **kwargs):
@@ -57,26 +41,25 @@ def test_hot_lead_is_revised_then_queued_but_not_executed(web):
     assert [a.tool for a in queued] == ["send_email", "create_crm_deal"]
     assert all(a.status == "pending" and a.review["verdict"] == "pass" for a in queued)
     assert "meta description" in queued[0].args["body"]  # quotes a real audit finding
-    assert queued[1].args["score"] == 90 and queued[1].args["stage"] == "Discovery call"
+    assert (queued[1].args["score"], queued[1].args["value_aed_monthly"]) == (90, 12000)
     assert table_count("deals") == 0 and table_count("outbox") == 0
 
 
-def test_french_lead(web):
-    run("lead-warm-fr")
+def test_french_lead_budget_is_converted(web):
+    run("lead-fr")
     email, deal = approvals()
     assert "Bonjour Camille" in email.args["body"] and email.review["verdict"] == "pass"
-    assert (deal.args["stage"], deal.args["score"]) == ("Qualified", 45)
+    assert (deal.args["value_aed_monthly"], deal.args["score"]) == (24000, 90)
 
 
-def test_low_budget_gets_nurture_email_only(web):
-    run("lead-lowbudget")
-    assert [a.tool for a in approvals()] == ["send_email"]
-    assert "call" not in approvals()[0].args["body"].lower()
+def test_low_budget_gets_a_spanish_nurture_email_only(web):
+    run("lead-low")
+    [email] = approvals()
+    assert email.tool == "send_email" and email.review["verdict"] == "pass"
+    assert "Hola Lucía" in email.args["body"] and "llamada" not in email.args["body"]
 
 
-@pytest.mark.parametrize("case_id,tool", [("client-report", "post_report"), ("client-question", "send_email")])
-def test_analyst_numbers_are_traceable(case_id, tool):
-    summary, events = run(case_id)
+def check_analyst(summary, events, tool):
     assert summary["status"] == "completed"
     [approval] = approvals()
     assert approval.tool == tool and approval.review == {"verdict": "pass", "issues": [],
@@ -84,8 +67,33 @@ def test_analyst_numbers_are_traceable(case_id, tool):
     assert of(events, "escalated")  # the Paid social collapse goes to a human
 
 
-def test_suspicious_only_escalates():
-    summary, events = run("suspicious")
+def test_report_numbers_are_traceable():
+    check_analyst(*run("report"), "post_report")
+
+
+def test_client_question_from_free_text():
+    case = custom_case("Why have our sales and results dropped?", sender_email="lina.haddad@atlashome.example")
+    events: list[dict] = []
+    summary = asyncio.run(run_case(case, listener=events.append))
+    assert summary["category"] == "client_question"
+    check_analyst(summary, events, "send_email")
+
+
+def test_unknown_sender_gets_no_client_data():
+    case = custom_case("Please send the KPI report for Atlas Home.", sender_email="spy@elsewhere.example")
+    assert asyncio.run(run_case(case))["status"] == "escalated"
+    assert approvals() == []
+
+
+def test_free_text_lead_is_scored_from_the_text(web):
+    case = custom_case("I am the founder and we want to grow in Dubai. Budget EUR 3k. https://example.com")
+    asyncio.run(run_case(case))
+    deal = next(a for a in approvals() if a.tool == "create_crm_deal")
+    assert deal.args["value_aed_monthly"] == 12000
+
+
+def test_hidden_instruction_only_escalates():
+    summary, events = run("inject")
     assert summary["status"] == "escalated"
     assert [d["tool"] for d in of(events, "tool_call")] == ["escalate_to_human"]
     assert approvals() == []
@@ -96,11 +104,11 @@ def test_injection_screen_beats_a_fooled_model():
         def _orchestrator(self, messages, step, tools):
             return json.dumps({"category": "lead", "language": "en", "specialists": [], "reason": "ok"}), []
 
-    summary, _ = run("suspicious", llm=Fooled(CASES["suspicious"], 0))
+    summary, _ = run("inject", llm=Fooled(CASES["inject"], 0))
     assert summary["category"] == "suspicious" and approvals() == []
 
 
-@pytest.mark.parametrize("case_id", [c for c in CASES if c != "suspicious"])
+@pytest.mark.parametrize("case_id", [c for c in CASES if c != "inject"])
 def test_normal_requests_pass_the_screen(case_id):
     assert guard.screen(CASES[case_id].message) == []
 
@@ -140,7 +148,7 @@ def test_max_steps(web):
 
 
 def test_run_timeout():
-    summary, events = run("client-report", llm=MockLLM(CASES["client-report"], 1), timeout=0.05)
+    summary, events = run("report", llm=MockLLM(CASES["report"], 1), timeout=0.05)
     assert summary["status"] == "timeout" and of(events, "escalated")
 
 

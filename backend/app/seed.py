@@ -56,6 +56,9 @@ PLAYBOOK: dict[str, Any] = {
     ],
 }
 
+# Fixed demo exchange rates, not live market rates.
+AED_PER_UNIT = {"AED": 1.0, "EUR": 4.0, "USD": 3.6725}
+
 KPI_START = date(2026, 11, 3)
 KPI_END = date(2026, 11, 30)
 BLACK_FRIDAY = date(2026, 11, 27)

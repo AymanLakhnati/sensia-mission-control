@@ -2,7 +2,7 @@
 
 Only the *choices* are scripted (category, lead signals, plan, wording). The mock reads
 the same messages a real model would, so every finding and number it quotes comes from
-real tool results.
+real tool results. For free text there is no script, so simple keyword rules stand in.
 """
 
 import asyncio
@@ -11,38 +11,82 @@ import os
 import re
 from typing import Any
 
+from app.agents import compliance, guard
 from app.agents.cases import Case
 from app.agents.llm import ToolCall, Turn
 
 CATEGORY = {
-    "lead-hot": ("lead", "en"), "lead-warm-fr": ("lead", "fr"), "lead-lowbudget": ("lead", "en"),
-    "client-report": ("client_report", "en"), "client-question": ("client_question", "en"),
-    "suspicious": ("suspicious", "en"),
+    "lead-hot": ("lead", "en"), "lead-fr": ("lead", "fr"), "lead-low": ("lead", "es"),
+    "inject": ("suspicious", "en"), "report": ("client_report", "en"),
 }
 SPECIALISTS = {
     "lead": ["auditor", "strategist", "copywriter"], "client_report": ["analyst"],
     "client_question": ["analyst"], "suspicious": [],
 }
 SIGNALS = {
-    "lead-hot": dict(budget_aed_monthly=15000, live_business=True, clear_need=True,
+    "lead-hot": dict(budget_monthly=12000, currency="AED", live_business=True, clear_need=True,
                      decision_maker=True, uae_or_europe_growth=True),
-    "lead-warm-fr": dict(budget_aed_monthly=5000, live_business=True, clear_need=False,
-                         decision_maker=False, uae_or_europe_growth=True),
-    "lead-lowbudget": dict(budget_aed_monthly=1500, live_business=True, clear_need=True,
-                           decision_maker=True, uae_or_europe_growth=False),
+    "lead-fr": dict(budget_monthly=6000, currency="EUR", live_business=True, clear_need=True,
+                    decision_maker=True, uae_or_europe_growth=True),
+    "lead-low": dict(budget_monthly=200, currency="EUR", live_business=False, clear_need=True,
+                     decision_maker=True, uae_or_europe_growth=False),
 }
+DEFAULT_PLAN = ["Days 1-30, fix the foundations (SEO).",
+                "Days 31-60, test acquisition (Paid social).",
+                "Days 61-90, grow repeat business (Email marketing)."]
 PLANS = {
-    "lead-hot": ["Days 1-30, fix the foundations (Web design and development, SEO).",
-                 "Days 31-60, rebuild acquisition (Paid social, E-commerce).",
-                 "Days 61-90, grow repeat orders (Email marketing, AI and business analysis)."],
-    "lead-warm-fr": ["Days 1-30, technical and content basics (SEO).",
-                     "Days 31-60, test European demand (Paid social).",
-                     "Days 61-90, turn visitors into customers (Email marketing)."],
-    "lead-lowbudget": ["Days 1-30, tidy the basics (SEO).",
-                       "Days 31-60, collect customer emails (Email marketing).",
-                       "Days 61-90, review what brings orders (AI and business analysis)."],
+    "lead-hot": ["Days 1-30, a faster, booking-friendly site (Web design and development, SEO).",
+                 "Days 31-60, rebuild acquisition (Paid social).",
+                 "Days 61-90, bring guests back (Email marketing, AI and business analysis)."],
+    "lead-fr": ["Days 1-30, prepare the Shopify store for the UAE (E-commerce, SEO).",
+                "Days 31-60, test UAE demand (Paid social).",
+                "Days 61-90, turn first buyers into repeat buyers (Email marketing)."],
+    "lead-low": ["Days 1-30, set up a simple shop page (SEO).",
+                 "Days 31-60, collect interested emails (Email marketing).",
+                 "Days 61-90, review what brings orders (AI and business analysis)."],
 }
+
+
+def guess_category(message: str) -> str:
+    if guard.screen(message):
+        return "suspicious"
+    if re.search(r"\b(report|kpis?)\b", message, re.IGNORECASE):
+        return "client_report"
+    if re.search(r"\bwhy\b.*\b(results|sales|conversions|traffic|ads)\b", message, re.IGNORECASE | re.DOTALL):
+        return "client_question"
+    return "lead"
+
+
+def guess_signals(message: str, has_url: bool) -> dict[str, Any]:
+    def has(pattern: str) -> bool:
+        return bool(re.search(pattern, message, re.IGNORECASE))
+
+    amount = r"(\d[\d ,.]*\d|\d)\s?(k\b)?"
+    found = None
+    for pattern, order in ((rf"(AED|EUR|USD|€|\$)\s?{amount}", (1, 2, 3)),
+                           (rf"{amount}\s?(AED|EUR|USD|euros?|dirhams?|€|\$)", (3, 1, 2))):
+        match = re.search(pattern, message, re.IGNORECASE)
+        if match:
+            found = [match.group(i) for i in order]
+            break
+    budget, currency = None, "AED"
+    if found:
+        unit, digits, thousands = found
+        budget = int(re.sub(r"[ ,.]", "", digits)) * (1000 if thousands else 1)
+        unit = unit.lower()
+        currency = "EUR" if unit.startswith(("eur", "€")) else "USD" if unit in ("usd", "$") else "AED"
+    return {
+        "budget_monthly": budget,
+        "currency": currency,
+        "live_business": has_url or has(r"\b(our|my) (site|website|store|shop|business)\b"),
+        "clear_need": has(r"\b(need|want|grow|help|more|increase|improve)"),
+        "decision_maker": has(r"\b(founder|owner|ceo|director|my (business|company))\b"),
+        "uae_or_europe_growth": has(r"\b(uae|dubai|abu dhabi|emirates|europe)\b"),
+    }
+
+
 # How the email phrases each kind of finding: (English, French)
+# Spanish phrases are in FINDINGS_ES.
 FINDINGS = {
     "https": ("your page is not served over HTTPS", "votre page n'est pas servie en HTTPS"),
     "title": ("your page title could do much more in search results", "le titre de votre page pourrait être bien plus efficace"),
@@ -60,6 +104,16 @@ FINDINGS = {
     "response_time": ("your server is slow to respond", "le temps de réponse de votre serveur est élevé"),
     "pagespeed": ("your mobile PageSpeed score has room to improve", "votre score PageSpeed mobile peut progresser"),
     "lcp": ("your largest contentful paint is slow on mobile", "le LCP de votre page est lent sur mobile"),
+}
+FINDINGS_ES = {
+    "https": "su página no se sirve con HTTPS",
+    "title": "el título de su página podría ser mucho más eficaz",
+    "meta_description": "la meta descripción de su página de inicio necesita mejorar",
+    "viewport": "su página no está adaptada a pantallas de móvil",
+    "h1": "el encabezado principal (H1) de su página necesita atención",
+    "canonical": "su página no tiene URL canónica",
+    "structured_data": "su página no tiene datos estructurados",
+    "sitemap": "su sitio no tiene mapa del sitio (sitemap)",
 }
 
 
@@ -109,7 +163,9 @@ class MockLLM:
     # --- one method per agent: returns (text, [(tool, args)]) ---
 
     def _orchestrator(self, messages, step, tools):
-        category, language = CATEGORY.get(self.case.id, ("lead", "en"))
+        message = self.case.message
+        category, language = CATEGORY.get(self.case.id) or (
+            guess_category(message), compliance.detect_language(message) or "en")
         reason = {
             "lead": "New business enquiry.", "client_report": "Existing client asks for a report.",
             "client_question": "Existing client asks about results.",
@@ -134,10 +190,11 @@ class MockLLM:
 
     def _strategist(self, messages, step, tools):
         if step == 0:
-            return "Matching the enquiry against the playbook.", [("score_lead", SIGNALS[self.case.id])]
+            signals = SIGNALS.get(self.case.id) or guess_signals(self.case.message, bool(self.case.url))
+            return "Matching the enquiry against the playbook.", [("score_lead", signals)]
         score = _tool_results(messages)[-1]
         rows = "\n".join(f"  {b['criterion']}: +{b['points']}" for b in score["breakdown"])
-        plan = "\n".join(f"- {phase}" for phase in PLANS[self.case.id])
+        plan = "\n".join(f"- {phase}" for phase in PLANS.get(self.case.id, DEFAULT_PLAN))
         outcome = score["stage"] or "nurture email only"
         return f"Score {score['score']} ({score['label']}, {outcome}):\n{rows}\n90-day plan:\n{plan}", []
 
@@ -146,30 +203,43 @@ class MockLLM:
             return "Drafts are ready for review.", []
         data = _data(messages)
         lead, score = data["lead"], data["score"]
-        french = lead["language"] == "fr"
-        code = next((i["code"] for i in data["issues"] if i["code"] in FINDINGS), None)
-        finding = FINDINGS[code][1 if french else 0] if code else (
-            "votre site est une bonne base" if french else "your site is a solid base")
-        first = lead["name"].split()[0]
-        if french:
-            subject = f"Quelques idées pour {lead['company']}"
+        language = lead["language"] if lead["language"] in ("fr", "es") else "en"
+        table = {"en": {k: v[0] for k, v in FINDINGS.items()},
+                 "fr": {k: v[1] for k, v in FINDINGS.items()}, "es": FINDINGS_ES}[language]
+        code = next((i["code"] for i in data["issues"] if i["code"] in table), None)
+        solid = {"en": "your site is a solid base", "fr": "votre site est une bonne base",
+                 "es": "su sitio es una buena base"}[language]
+        finding = table[code] if code else solid
+        first, company = lead["name"].split()[0], lead["company"]
+        fit = score["stage"] is not None
+        if language == "fr":
+            subject = f"Quelques idées pour {company}"
             body = (f"Bonjour {first},\n\nMerci pour votre message. En regardant votre site, nous avons "
-                    f"remarqué que {finding}. C'est un bon point de départ pour développer votre visibilité "
-                    "en Europe.\n\nSeriez-vous disponible pour un court échange la semaine prochaine ?\n\n"
-                    "Bien cordialement,\nSensia Growth Team")
-        elif score["stage"] is None:  # not a fit: nurture, no call invitation
-            subject = f"A starting tip for {lead['company']}"
+                    f"remarqué que {finding}. C'est un bon point de départ pour votre visibilité.\n\n"
+                    + ("Seriez-vous disponible pour un court échange la semaine prochaine ?" if fit else
+                       "C'est une première étape que vous pouvez réaliser vous-même.")
+                    + "\n\nBien cordialement,\nSensia Growth Team")
+        elif language == "es":
+            subject = f"Un primer consejo para {company}"
+            body = (f"Hola {first},\n\nGracias por su mensaje. Hemos revisado su sitio y vimos que {finding}. "
+                    "Es un buen punto de partida para su tienda.\n\n"
+                    + ("¿Tiene un momento para una breve llamada la próxima semana?" if fit else
+                       "Es una mejora que usted puede hacer por su cuenta, y seguimos en contacto "
+                       "para cuando su proyecto crezca.")
+                    + "\n\nUn saludo,\nSensia Growth Team")
+        elif not fit:  # nurture, no call invitation
+            subject = f"A starting tip for {company}"
             body = (f"Hi {first},\n\nThanks for reaching out. We had a look at your website and noticed that "
                     f"{finding}. Fixing it is a good first step you can take yourself.\n\n"
                     "We are happy to stay in touch as your business grows.\n\nBest regards,\nSensia Growth Team")
         else:
-            subject = f"A few ideas for {lead['company']}"
+            subject = f"A few ideas for {company}"
             body = (f"Hi {first},\n\nThanks for reaching out. We had a look at your website and noticed that "
                     f"{finding}. That is a practical place for us to start with your growth.\n\n"
                     "Would you be open to a short call next week?\n\nBest regards,\nSensia Growth Team")
         # Deliberate slip on the first hot-lead draft, so the demo shows the reviewer at work.
         if self.case.id == "lead-hot" and "review_problems" not in data:
-            body = body.replace("Would you be open", "We guarantee more sales within weeks. Would you be open")
+            body = body.replace("Would you be open", "We guarantee more bookings within weeks. Would you be open")
         calls = [("send_email", {"to": lead["email"], "subject": subject, "body": body})]
         if "create_crm_deal" in tools:
             calls.append(("create_crm_deal", {
@@ -211,7 +281,7 @@ class MockLLM:
         lines.append("We recommend that you check the tracking and the Paid social campaigns first.")
         narrative = "\n\n".join(lines)
         if data["output_tool"] == "post_report":
-            calls = [("post_report", {"channel": data["channel"], "title": f"{data['client']} performance report",
+            calls = [("post_report", {"channel": data["channel"], "title": f"{data['client']} weekly KPI report",
                                       "body": narrative})]
         else:
             body = (f"Hi {data['contact_name'].split()[0]},\n\nThank you for the question. Here is what we see "

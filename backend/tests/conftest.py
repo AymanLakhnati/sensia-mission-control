@@ -5,7 +5,9 @@ import socket
 from pathlib import Path
 
 import pytest
+import respx
 
+from app import pagespeed
 from app.seed import seed
 
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -16,6 +18,7 @@ PUBLIC_IP = "93.184.216.34"
 def temp_db(tmp_path, monkeypatch):
     monkeypatch.setenv("DB_PATH", str(tmp_path / "test.db"))
     monkeypatch.setenv("ANTHROPIC_API_KEY", "")
+    monkeypatch.setenv("MOCK_DELAY_SCALE", "0")
     seed()
 
 
@@ -42,3 +45,13 @@ def sample_html() -> str:
 @pytest.fixture
 def psi_json() -> dict:
     return json.loads((FIXTURES / "psi.json").read_text(encoding="utf-8"))
+
+
+@pytest.fixture
+def web():
+    """A fake website and a rate-limited PageSpeed."""
+    with respx.mock(assert_all_called=False) as router:
+        router.get("https://example.com").respond(200, text="<html lang='en'><title>Shop</title></html>")
+        router.get(url__startswith="https://example.com/").respond(404)
+        router.get(url__startswith=pagespeed.API_URL).respond(429)
+        yield router
