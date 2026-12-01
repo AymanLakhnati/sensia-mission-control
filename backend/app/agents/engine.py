@@ -96,7 +96,8 @@ async def _draft_review_queue(
         _handoff(ctx, author, "reviewer", "revised drafts")
         verdicts = await _review(ctx, result.drafts, expected)
 
-    for draft, review in zip(result.drafts, verdicts):
+    for draft, verdict in zip(result.drafts, verdicts):
+        review = {**verdict, "language": expected["language"]}
         queued = run_tool(draft.tool, draft.args, ctx.run_id, review=review)
         ctx.emit("queued_for_approval", "reviewer", approval_id=queued["approval_id"],
                  tool=draft.tool, args=draft.args, review=review)

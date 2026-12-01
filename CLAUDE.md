@@ -96,7 +96,7 @@ Tables: `runs`, `events`, `approvals`, `deals`, `audit_log`, plus `clients`, `kp
 | `GET /api/approvals`, `POST /api/approvals/{id}/decision` | approve runs the write at once; `edited_body` allowed; second decision is 409 and logged |
 | `GET /api/metrics`, `GET /api/kpis`, `GET /api/audit` | read-only |
 | `POST /api/audit-website` | audit one URL; no agents, no drafts |
-| `POST /api/evals/run` | five cases in a temporary database; uses real tokens in LIVE mode |
+| `GET /api/evals`, `POST /api/evals/run` | progress, history; five cases in a temporary database; real tokens in LIVE mode |
 
 - No authentication (local demo); the approver name is self-declared.
 - Hours saved is an estimate; the assumptions are in `metrics.py` and returned by the API.
@@ -110,13 +110,15 @@ Tables: `runs`, `events`, `approvals`, `deals`, `audit_log`, plus `clients`, `kp
 | `components/shell/` | Nav, top bar, command palette (Ctrl/Cmd K) |
 | `components/mission/` | Launch panel, agent graph, trace, audit card, score card, metrics |
 | `lib/run-state.ts` | Pure functions: events -> graph, timeline, audit, score |
-| `components/approval-card.tsx` | A approves, R rejects, only when the card has focus |
+| `components/approval-card.tsx`, `components/approvals/` | Pending and locked cards, previews, email edit; A/R only when focused and not typing |
+| `components/reports/charts.tsx` | Recharts; one fixed colour per channel, red only for anomalies |
 | `lib/api.ts`, `lib/types.ts` | Typed API client |
 | `hooks/use-run-stream.ts` | SSE consumer for one run |
 
 - Colours: signal red = approval gate and risk; cyan = live agent activity; green = pass.
 - Server text is only ever rendered as React text. Never `dangerouslySetInnerHTML`.
-- Built so far: Mission and Approvals. Leads, Reports, Evals and Audit are placeholders.
+- Built: Mission, Reports, Approvals, Evals, Audit. Leads is still a placeholder.
+- If a page goes blank after adding packages while `make dev` runs, delete `frontend/.next` and restart.
 - `@xyflow/react` is pinned to v12. Keep graph nodes in `useNodesState` and replace only
   `data`, or React Flow hides them.
 - The run stream has no approval decisions, so the gate's count comes from the approvals poll.

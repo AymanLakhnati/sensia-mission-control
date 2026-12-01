@@ -62,7 +62,7 @@ def test_low_budget_gets_a_spanish_nurture_email_only(web):
 def check_analyst(summary, events, tool):
     assert summary["status"] == "completed"
     [approval] = approvals()
-    assert approval.tool == tool and approval.review == {"verdict": "pass", "issues": [],
+    assert approval.tool == tool and approval.review == {"verdict": "pass", "issues": [], "language": "en",
                                                          "risk_score": compliance.BASE_RISK[tool]}
     assert of(events, "escalated")  # the Paid social collapse goes to a human
 

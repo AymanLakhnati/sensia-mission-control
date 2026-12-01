@@ -3,9 +3,12 @@
 import type {
   Approval,
   ApprovalStatus,
+  AuditEntry,
   DemoCase,
   EvalScoreboard,
+  EvalState,
   Health,
+  KpiReport,
   Metrics,
   Run,
   WebsiteAudit,
@@ -56,8 +59,15 @@ export const api = {
   streamUrl: (runId: string) => `${API_URL}/api/runs/${encodeURIComponent(runId)}/stream`,
   approvals: (status?: ApprovalStatus) =>
     request<Approval[]>(`/api/approvals${status ? `?status=${status}` : ""}`),
-  decide: (id: string, decision: "approve" | "reject", approver: string) =>
-    request<Approval>(`/api/approvals/${encodeURIComponent(id)}/decision`, { decision, approver }),
+  decide: (id: string, decision: "approve" | "reject", approver: string, editedBody?: string) =>
+    request<Approval>(`/api/approvals/${encodeURIComponent(id)}/decision`, {
+      decision,
+      approver,
+      edited_body: editedBody,
+    }),
+  evals: () => request<EvalState>("/api/evals"),
+  kpis: (client: string) => request<KpiReport>(`/api/kpis?client=${encodeURIComponent(client)}`),
+  audit: (limit: number) => request<AuditEntry[]>(`/api/audit?limit=${limit}`),
   runEvals: () => request<EvalScoreboard>("/api/evals/run", {}),
   auditWebsite: (url: string) => request<WebsiteAudit>("/api/audit-website", { url }),
 };

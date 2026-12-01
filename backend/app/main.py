@@ -173,14 +173,35 @@ def get_kpis(client: str = "Atlas Home") -> dict:
     report = kpis.query_kpis(client, seed.KPI_START, seed.KPI_END)
     if not report["ok"]:
         raise HTTPException(404, report["error"])
-    return {**report, "series": kpis.channel_series(client), "disclaimer": seed.DISCLAIMER}
+    return {
+        **report,
+        "series": kpis.channel_series(client),
+        "annotations": [{"date": seed.BLACK_FRIDAY.isoformat(), "label": "Black Friday"}],
+        "disclaimer": seed.DISCLAIMER,
+    }
+
+
+@app.get("/api/evals")
+def eval_status() -> dict:
+    """Progress of a running suite, the latest scoreboard and past suite runs."""
+    history = db.list_eval_runs(20)
+    return {
+        "running": evals.state["running"],
+        "progress": evals.state["progress"],
+        "latest": history[0] if history else None,
+        "history": [{k: v for k, v in run.items() if k != "results"} for run in history],
+        "cases": [{"case_id": c, "title": CASES[c].title, "rules": r} for c, r in evals.RULES.items()],
+    }
 
 
 @app.post("/api/evals/run")
 async def run_evals() -> dict:
-    return await evals.run_suite()
+    try:
+        return await evals.run_suite()
+    except RuntimeError as exc:
+        raise HTTPException(409, str(exc)) from exc
 
 
 @app.get("/api/audit")
-def audit_log(limit: int = Query(100, ge=1, le=1000), run_id: str | None = None) -> list[dict]:
+def audit_log(limit: int = Query(100, ge=1, le=5000), run_id: str | None = None) -> list[dict]:
     return db.list_audit(limit, run_id)

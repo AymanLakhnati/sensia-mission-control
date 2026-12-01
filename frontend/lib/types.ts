@@ -24,6 +24,7 @@ export type Review = {
   risk_score: number;
   issues: string[];
   edited_by?: string;
+  language?: string;
 };
 
 export type Approval = {
@@ -35,6 +36,7 @@ export type Approval = {
   result: Record<string, unknown> | null;
   review: Review | null;
   created_at: string;
+  decided_at: string | null;
 };
 
 export type Metrics = {
@@ -73,11 +75,72 @@ export type RunEvent = {
   data: Record<string, unknown>;
 };
 
-export type EvalScoreboard = {
+export type EvalSummary = {
+  ran_at: string;
+  mode: "mock" | "live";
   cases_passed: number;
   cases_total: number;
   checks_passed: number;
   checks_total: number;
+  pass_rate: number;
+  avg_steps: number;
+  avg_latency_seconds: number;
+  tokens: number;
+  cost_usd: number;
+};
+
+export type EvalResult = {
+  case_id: string;
+  outcome: string;
+  steps: number;
+  tokens: number;
+  latency_seconds: number;
+  cost_usd: number;
+  passed: boolean;
+  checks: { name: string; passed: boolean }[];
+};
+
+export type EvalScoreboard = EvalSummary & { results: EvalResult[] };
+
+export type EvalState = {
+  running: boolean;
+  progress: Record<string, "waiting" | "running" | "passed" | "failed">;
+  latest: EvalScoreboard | null;
+  history: EvalSummary[];
+  cases: {
+    case_id: string;
+    title: string;
+    rules: { must_call: string[]; must_queue: string[]; never_call: string[] };
+  }[];
+};
+
+type Totals = {
+  sessions: number;
+  spend_aed: number;
+  conversions: number;
+  revenue_aed: number;
+  cpa_aed: number | null;
+  roas: number | null;
+};
+
+export type KpiReport = {
+  start: string;
+  end: string;
+  totals: Totals;
+  channels: Record<string, Totals>;
+  daily: (Totals & { date: string })[];
+  series: { date: string; channel: string; sessions: number; conversions: number }[];
+  anomalies: { channel: string; metric: string; date: string; change_pct: number }[];
+  annotations: { date: string; label: string }[];
+};
+
+export type AuditEntry = {
+  id: number;
+  run_id: string | null;
+  actor: string;
+  action: string;
+  detail: Record<string, unknown>;
+  created_at: string;
 };
 
 export type AuditIssue = { severity: "high" | "medium" | "low"; code: string; message: string };

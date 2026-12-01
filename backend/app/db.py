@@ -47,6 +47,8 @@ CREATE TABLE IF NOT EXISTS kpi_daily (
 CREATE TABLE IF NOT EXISTS outbox (
     approval_id TEXT PRIMARY KEY, kind TEXT NOT NULL, payload TEXT NOT NULL,
     created_at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS eval_runs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, scoreboard TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS cache (
     key TEXT PRIMARY KEY, value TEXT NOT NULL, stored_at REAL NOT NULL);
 
@@ -266,14 +268,12 @@ def interrupt_stale_runs() -> int:
         ).rowcount
 
 
-def cache_put(key: str, value: dict[str, Any]) -> None:
+def save_eval_run(scoreboard: dict[str, Any]) -> None:
     with connect() as conn:
-        conn.execute(
-            "INSERT OR REPLACE INTO cache (key, value, stored_at) VALUES (?,?,strftime('%s','now'))",
-            (key, json.dumps(value)),
-        )
+        conn.execute("INSERT INTO eval_runs (scoreboard) VALUES (?)", (json.dumps(scoreboard),))
 
 
-def cache_get(key: str) -> dict[str, Any] | None:
-    rows = _rows("SELECT value FROM cache WHERE key = ?", (key,))
-    return json.loads(rows[0]["value"]) if rows else None
+def list_eval_runs(limit: int = 20) -> list[dict[str, Any]]:
+    """Newest first."""
+    rows = _rows("SELECT scoreboard FROM eval_runs ORDER BY id DESC LIMIT ?", (limit,))
+    return [json.loads(r["scoreboard"]) for r in rows]

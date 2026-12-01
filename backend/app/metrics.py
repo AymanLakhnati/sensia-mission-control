@@ -46,7 +46,7 @@ def collect() -> dict[str, Any]:
         approvals = _counts(conn, "SELECT status, COUNT(*) FROM approvals GROUP BY status")
     finished = [r for r in runs if r["finished_at"]]
     statuses = ("pending", "approved", "rejected", "executed", "failed")
-    last_eval = db.cache_get("eval:latest")
+    evals = db.list_eval_runs(1)
     today = [r for r in runs if _is_today(r)]
     return {
         "runs": {
@@ -57,7 +57,7 @@ def collect() -> dict[str, Any]:
         "tool_calls": events.get("tool_call", 0),
         "approvals": {status: approvals.get(status, 0) for status in statuses},
         "escalations": events.get("escalated", 0),
-        "eval_pass_rate": last_eval["pass_rate"] if last_eval else None,
+        "eval_pass_rate": evals[0]["pass_rate"] if evals else None,
         "avg_latency_seconds": round(sum(map(_seconds, finished)) / len(finished), 2) if finished else None,
         "tokens": {"input": sum(r["input_tokens"] for r in runs),
                    "output": sum(r["output_tokens"] for r in runs)},
