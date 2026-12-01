@@ -8,7 +8,7 @@ import type { ScoreResult } from "@/lib/types";
 const RING = { hot: "#ff2d55", warm: "#fbbf24", nurture: "#22d3ee" } as Record<string, string>;
 
 const sentence = (text: string) =>
-  (text.charAt(0).toUpperCase() + text.slice(1)).replace(/uae/i, "UAE").replace(/europe/, "Europe");
+  (text.charAt(0).toUpperCase() + text.slice(1)).replace(/\buae\b/i, "UAE").replace(/\beurope\b/, "Europe");
 
 export function ScoreCard({ score, phases }: { score: ScoreResult; phases: string[] }) {
   const reduce = useReducedMotion();
