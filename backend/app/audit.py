@@ -114,57 +114,57 @@ def rank_issues(facts: dict[str, Any], psi: dict[str, Any]) -> list[dict[str, st
     """Turn facts into plain-English issues, most serious first."""
     issues: list[dict[str, str]] = []
 
-    def add(severity: str, message: str) -> None:
-        issues.append({"severity": severity, "message": message})
+    def add(severity: str, code: str, message: str) -> None:
+        issues.append({"severity": severity, "code": code, "message": message})
 
     if not facts["https"]:
-        add("high", "The page is not served over HTTPS.")
+        add("high", "https", "The page is not served over HTTPS.")
     if not facts["title"]:
-        add("high", "The page has no title, so search results have nothing to show.")
+        add("high", "title", "The page has no title, so search results have nothing to show.")
     elif not 30 <= facts["title_length"] <= 60:
-        add("medium", f"Title is {facts['title_length']} characters; aim for 30 to 60.")
+        add("medium", "title", f"Title is {facts['title_length']} characters; aim for 30 to 60.")
     if not facts["meta_description"]:
-        add("high", "No meta description, so Google writes its own snippet.")
+        add("high", "meta_description", "No meta description, so Google writes its own snippet.")
     elif not 70 <= facts["meta_description_length"] <= 160:
-        add("low", f"Meta description is {facts['meta_description_length']} characters; aim for 70 to 160.")
+        add("low", "meta_description", f"Meta description is {facts['meta_description_length']} characters; aim for 70 to 160.")
     if not facts["viewport"]:
-        add("high", "No viewport tag, so the page will not scale properly on phones.")
+        add("high", "viewport", "No viewport tag, so the page will not scale properly on phones.")
     if not facts["h1s"]:
-        add("medium", "No H1 heading.")
+        add("medium", "h1", "No H1 heading.")
     elif len(facts["h1s"]) > 1:
-        add("low", f"{len(facts['h1s'])} H1 headings; one is clearer.")
+        add("low", "h1", f"{len(facts['h1s'])} H1 headings; one is clearer.")
     if not facts["lang"]:
-        add("medium", "The <html> tag declares no language.")
+        add("medium", "lang", "The <html> tag declares no language.")
     if not facts["hreflang"]:
-        add("low", "No hreflang tags; relevant if the site targets several languages or countries.")
+        add("low", "hreflang", "No hreflang tags; relevant if the site targets several languages or countries.")
     if not facts["canonical"]:
-        add("medium", "No canonical URL, which risks duplicate-content confusion.")
+        add("medium", "canonical", "No canonical URL, which risks duplicate-content confusion.")
     if not facts["open_graph"]:
-        add("low", "No Open Graph tags, so shared links look plain on social media.")
+        add("low", "open_graph", "No Open Graph tags, so shared links look plain on social media.")
     if not facts["jsonld_types"]:
-        add("medium", "No structured data (JSON-LD), so no rich results.")
+        add("medium", "structured_data", "No structured data (JSON-LD), so no rich results.")
     if facts["images_missing_alt"]:
-        add("medium", f"{facts['images_missing_alt']} of {facts['images_total']} images have no alt text.")
+        add("medium", "image_alt", f"{facts['images_missing_alt']} of {facts['images_total']} images have no alt text.")
     if not facts["robots_txt"]:
-        add("low", "No robots.txt found.")
+        add("low", "robots_txt", "No robots.txt found.")
     if not facts["sitemap_xml"]:
-        add("medium", "No sitemap.xml found.")
+        add("medium", "sitemap", "No sitemap.xml found.")
     if facts["response_ms"] > 1500:
-        add("medium", f"The server took {facts['response_ms']} ms to respond.")
+        add("medium", "response_time", f"The server took {facts['response_ms']} ms to respond.")
     if facts["html_kb"] > 500:
-        add("low", f"The HTML alone is {facts['html_kb']} KB.")
+        add("low", "html_weight", f"The HTML alone is {facts['html_kb']} KB.")
 
     for name, score in psi.get("scores", {}).items():
         if score is not None and score < 90:
-            add("high" if score < 50 else "medium", f"PageSpeed mobile {name} score is {score}/100.")
+            add("high" if score < 50 else "medium", "pagespeed", f"PageSpeed mobile {name} score is {score}/100.")
     vitals = psi.get("vitals", {})
     # Google's "good" thresholds: LCP 2.5 s, CLS 0.1, TBT 200 ms.
     if (vitals.get("lcp_ms") or 0) > 2500:
-        add("high", f"Largest Contentful Paint is {vitals['lcp_ms'] / 1000:.1f} s (good is under 2.5 s).")
+        add("high", "lcp", f"Largest Contentful Paint is {vitals['lcp_ms'] / 1000:.1f} s (good is under 2.5 s).")
     if (vitals.get("cls") or 0) > 0.1:
-        add("medium", f"Layout shifts while loading (CLS {vitals['cls']:.2f}; good is under 0.1).")
+        add("medium", "cls", f"Layout shifts while loading (CLS {vitals['cls']:.2f}; good is under 0.1).")
     if (vitals.get("tbt_ms") or 0) > 200:
-        add("medium", f"Scripts block the page for {vitals['tbt_ms']} ms (good is under 200 ms).")
+        add("medium", "tbt", f"Scripts block the page for {vitals['tbt_ms']} ms (good is under 200 ms).")
 
     return sorted(issues, key=lambda issue: SEVERITY_ORDER[issue["severity"]])
 

@@ -10,6 +10,21 @@ BACKEND_DIR = Path(__file__).resolve().parent.parent
 load_dotenv(BACKEND_DIR.parent / ".env")
 
 
+# USD per million tokens: (input, output). Estimates only; check the current price list.
+# Haiku 5.5 costs more for prompts over 100K tokens, which this app never sends.
+PRICES_USD_PER_MTOK = {
+    "claude-opus-5-5": (4.00, 20.00),
+    "claude-sonnet-5-5": (2.00, 10.00),
+    "claude-haiku-5-5": (0.10, 0.50),
+}
+
+
+def estimate_cost(model: str, input_tokens: int, output_tokens: int) -> float:
+    """Unknown models are priced at the dearest rate, so cost is not understated."""
+    price_in, price_out = PRICES_USD_PER_MTOK.get(model, max(PRICES_USD_PER_MTOK.values()))
+    return (input_tokens * price_in + output_tokens * price_out) / 1_000_000
+
+
 @dataclass(frozen=True)
 class Settings:
     anthropic_api_key: str | None

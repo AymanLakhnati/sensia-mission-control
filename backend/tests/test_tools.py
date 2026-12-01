@@ -39,7 +39,7 @@ def test_validation_errors(name, args):
 
 
 def test_every_tool_has_a_schema():
-    assert len(TOOLS) == 10
+    assert len(TOOLS) == 11
     for tool in TOOLS.values():
         assert tool.schema["input_schema"]["type"] == "object"
 

@@ -62,6 +62,28 @@ Next.js :3000  --REST + SSE-->  FastAPI :8000
 Tables: `runs`, `events`, `approvals`, `deals`, `audit_log`, plus `clients`, `kpi_daily`,
 `outbox` (local email/report/follow-up) and `cache`.
 
+## Agents (`backend/app/agents/`)
+| File | Job |
+|---|---|
+| `engine.py` | The flows: classify, run specialists, review, queue; timeout and escalation |
+| `loop.py` | Tool-use loop: MAX_STEPS, repeated-call detector, drafts held for review |
+| `llm.py` / `mock.py` | Same `turn()` interface: live Claude / scripted decisions |
+| `prompts.py` | System prompts, per-agent tool lists, `<request>` wrapping, output schemas |
+| `guard.py` | Deterministic injection screen, run before the model |
+| `compliance.py` | Deterministic draft rules and risk score |
+| `context.py` | Events (stored in `events` and `audit_log`), token and cost meter |
+| `cases.py` | Invented demo requests |
+
+- Lead flow: orchestrator -> auditor (parallel with the playbook read) -> strategist ->
+  copywriter -> reviewer (one revision) -> approval queue.
+- Report and question flow: sender checked against CRM -> analyst -> reviewer -> queue.
+- Suspicious: escalate only.
+- The code fixes which agents and tools each category gets; a model cannot add any.
+- `agent_thinking` deltas stream live; the full text is stored once per turn.
+- MOCK records 0 tokens and $0. `MOCK_DELAY_SCALE=0` removes the artificial delays.
+- Demo trace (from `backend/`): `.venv\Scripts\python -m app.run lead-hot --url https://example.com`
+  (`all` runs every case).
+
 ## Conventions
 - Python: type hints everywhere; Pydantic models at every boundary; parameterised SQL only.
 - TypeScript: strict mode, no `any`; server components by default.

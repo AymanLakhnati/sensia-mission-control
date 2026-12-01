@@ -14,7 +14,9 @@ from app.models import Approval
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS runs (
     id TEXT PRIMARY KEY, goal TEXT NOT NULL, mode TEXT NOT NULL,
-    status TEXT NOT NULL, created_at TEXT NOT NULL);
+    status TEXT NOT NULL, created_at TEXT NOT NULL, finished_at TEXT, category TEXT,
+    input_tokens INTEGER NOT NULL DEFAULT 0, output_tokens INTEGER NOT NULL DEFAULT 0,
+    cost_usd REAL NOT NULL DEFAULT 0);
 CREATE TABLE IF NOT EXISTS events (
     id INTEGER PRIMARY KEY AUTOINCREMENT, run_id TEXT NOT NULL, type TEXT NOT NULL,
     payload TEXT NOT NULL, created_at TEXT NOT NULL);
@@ -22,7 +24,7 @@ CREATE TABLE IF NOT EXISTS approvals (
     id TEXT PRIMARY KEY, run_id TEXT, tool TEXT NOT NULL, args TEXT NOT NULL,
     status TEXT NOT NULL DEFAULT 'pending'
         CHECK (status IN ('pending','approved','rejected','executed','failed')),
-    result TEXT, created_at TEXT NOT NULL, decided_at TEXT, executed_at TEXT);
+    result TEXT, review TEXT, created_at TEXT NOT NULL, decided_at TEXT, executed_at TEXT);
 CREATE TABLE IF NOT EXISTS deals (
     id INTEGER PRIMARY KEY AUTOINCREMENT, company TEXT NOT NULL, contact_name TEXT NOT NULL,
     contact_email TEXT NOT NULL UNIQUE COLLATE NOCASE, value_aed_monthly INTEGER NOT NULL,
@@ -104,6 +106,7 @@ def _to_approval(row: sqlite3.Row) -> Approval:
     data = dict(row)
     data["args"] = json.loads(data["args"])
     data["result"] = json.loads(data["result"]) if data["result"] else None
+    data["review"] = json.loads(data["review"]) if data["review"] else None
     return Approval(**data)
 
 
@@ -113,13 +116,18 @@ def get_approval(approval_id: str) -> Approval | None:
     return _to_approval(row) if row else None
 
 
-def create_approval(tool: str, args: dict[str, Any], run_id: str | None = None) -> Approval:
+def create_approval(
+    tool: str,
+    args: dict[str, Any],
+    run_id: str | None = None,
+    review: dict[str, Any] | None = None,
+) -> Approval:
     """Put a proposed write in the human queue. Nothing is executed here."""
     approval_id = uuid.uuid4().hex
     with transaction() as conn:
         conn.execute(
-            "INSERT INTO approvals (id, run_id, tool, args, created_at) VALUES (?,?,?,?,?)",
-            (approval_id, run_id, tool, json.dumps(args), now()),
+            "INSERT INTO approvals (id, run_id, tool, args, review, created_at) VALUES (?,?,?,?,?,?)",
+            (approval_id, run_id, tool, json.dumps(args), json.dumps(review) if review else None, now()),
         )
         log_audit(conn, "agent", "proposal.created", {"id": approval_id, "tool": tool, "args": args}, run_id)
     return get_approval(approval_id)
@@ -137,3 +145,39 @@ def decide_approval(approval_id: str, approve: bool, decided_by: str = "human") 
             raise ValueError(f"approval {approval_id} does not exist or is already decided")
         log_audit(conn, decided_by, f"approval.{status}", {"id": approval_id})
     return get_approval(approval_id)
+
+
+# --- runs and events ---
+
+
+def create_run(goal: str, mode: str) -> str:
+    run_id = uuid.uuid4().hex
+    with connect() as conn:
+        conn.execute(
+            "INSERT INTO runs (id, goal, mode, status, created_at) VALUES (?,?,?,'running',?)",
+            (run_id, goal, mode, now()),
+        )
+    return run_id
+
+
+def finish_run(
+    run_id: str, status: str, category: str | None,
+    input_tokens: int, output_tokens: int, cost_usd: float,
+) -> None:
+    with connect() as conn:
+        conn.execute(
+            "UPDATE runs SET status = ?, category = ?, input_tokens = ?, output_tokens = ?,"
+            " cost_usd = ?, finished_at = ? WHERE id = ?",
+            (status, category, input_tokens, output_tokens, cost_usd, now(), run_id),
+        )
+
+
+def add_event(run_id: str, type_: str, agent: str, data: dict[str, Any]) -> None:
+    """Every event goes to the event stream table and to the audit log."""
+    payload = {"agent": agent, **data}
+    with transaction() as conn:
+        conn.execute(
+            "INSERT INTO events (run_id, type, payload, created_at) VALUES (?,?,?,?)",
+            (run_id, type_, json.dumps(payload, default=str), now()),
+        )
+        log_audit(conn, agent, f"event.{type_}", data, run_id)

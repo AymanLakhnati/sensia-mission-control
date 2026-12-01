@@ -17,6 +17,7 @@ class Approval(BaseModel):
     args: dict[str, Any]
     status: ApprovalStatus
     result: dict[str, Any] | None = None
+    review: dict[str, Any] | None = None  # compliance verdict shown on the approval card
     created_at: str
     decided_at: str | None = None
     executed_at: str | None = None
@@ -57,6 +58,14 @@ class QueryKpisArgs(ToolArgs):
 
 class CompetitorSnapshotArgs(ToolArgs):
     urls: list[str] = Field(min_length=1, max_length=2, description="Competitor homepages")
+
+
+class ScoreLeadArgs(ToolArgs):
+    budget_aed_monthly: int | None = Field(default=None, ge=0, description="Null if not stated")
+    live_business: bool
+    clear_need: bool
+    decision_maker: bool
+    uae_or_europe_growth: bool
 
 
 # --- write tools ---

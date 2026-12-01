@@ -65,6 +65,30 @@ def _get_playbook(args: models.GetPlaybookArgs) -> dict[str, Any]:
     return {"ok": True, **chosen}
 
 
+def _score_lead(args: models.ScoreLeadArgs) -> dict[str, Any]:
+    """Apply the playbook's points in Python, so the arithmetic is never a model's guess."""
+    rules = PLAYBOOK["qualification"]
+    budget = args.budget_aed_monthly
+    tier = None if budget is None else next(t for t in rules["budget_aed_monthly"] if budget >= t["min"])
+    label = "Budget not stated" if budget is None else f"Budget AED {budget:,}/month"
+    breakdown = [{"criterion": label, "points": tier["points"] if tier else 0}]
+    for signal, points in rules["signals"].items():
+        earned = points if getattr(args, signal) else 0
+        breakdown.append({"criterion": signal.replace("_", " "), "points": earned})
+    score = sum(item["points"] for item in breakdown)
+    fit = not (tier and "outcome" in tier)
+    band = next(s for s in rules["stages"] if score >= s["min_score"])
+    return {
+        "ok": True,
+        "score": score,
+        "breakdown": breakdown,
+        "fit": fit,
+        "label": band["label"] if fit else "nurture",
+        "stage": band["stage"] if fit else None,  # None: nurture email only, no deal
+        "budget_aed_monthly": budget,
+    }
+
+
 def _query_kpis(args: models.QueryKpisArgs) -> dict[str, Any]:
     return kpis.query_kpis(args.client, args.start, args.end)
 
@@ -130,6 +154,8 @@ TOOLS: dict[str, Tool] = {
              "read", models.CrmLookupArgs, _crm_lookup),
         Tool("get_playbook", "Read the sales playbook: qualification, services, tone.",
              "read", models.GetPlaybookArgs, _get_playbook),
+        Tool("score_lead", "Score a lead with the playbook. Report the signals; Python adds the points.",
+             "read", models.ScoreLeadArgs, _score_lead),
         Tool("query_kpis", "Client KPIs with CPA, ROAS, week-over-week and anomalies.",
              "read", models.QueryKpisArgs, _query_kpis),
         Tool("competitor_snapshot", "Compare title, meta and speed of up to 2 competitor homepages.",
@@ -148,7 +174,12 @@ TOOLS: dict[str, Tool] = {
 }
 
 
-def run_tool(name: str, raw_args: dict[str, Any], run_id: str | None = None) -> dict[str, Any]:
+def run_tool(
+    name: str,
+    raw_args: dict[str, Any],
+    run_id: str | None = None,
+    review: dict[str, Any] | None = None,
+) -> dict[str, Any]:
     """The agents' only entry point. Bad input is returned as data so they can retry."""
     tool = TOOLS.get(name)
     if tool is None:
@@ -160,7 +191,7 @@ def run_tool(name: str, raw_args: dict[str, Any], run_id: str | None = None) -> 
         return {"ok": False, "error": "invalid arguments", "details": errors}
 
     if tool.risk == "write":
-        approval = db.create_approval(name, args.model_dump(mode="json"), run_id)
+        approval = db.create_approval(name, args.model_dump(mode="json"), run_id, review)
         return {"ok": True, "status": "pending_approval", "approval_id": approval.id}
 
     result = tool.fn(args)
