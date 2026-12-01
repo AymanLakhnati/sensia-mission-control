@@ -74,10 +74,11 @@ def _score_lead(args: models.ScoreLeadArgs) -> dict[str, Any]:
     label = "Budget not stated" if budget is None else f"Budget {args.currency} {stated:,}/month"
     if budget is not None and args.currency != "AED":
         label += f" (about AED {budget:,} at a fixed demo rate)"
-    breakdown = [{"criterion": label, "points": tier["points"] if tier else 0}]
+    most = max(t["points"] for t in rules["budget_aed_monthly"])
+    breakdown = [{"criterion": label, "points": tier["points"] if tier else 0, "max": most}]
     for signal, points in rules["signals"].items():
         earned = points if getattr(args, signal) else 0
-        breakdown.append({"criterion": signal.replace("_", " "), "points": earned})
+        breakdown.append({"criterion": signal.replace("_", " "), "points": earned, "max": points})
     score = sum(item["points"] for item in breakdown)
     fit = not (tier and "outcome" in tier)
     band = next(s for s in rules["stages"] if score >= s["min_score"])

@@ -89,6 +89,27 @@
   }
 }
 
+@layer components {
+  .react-flow__edge.flow-reverse path.react-flow__edge-path {
+    animation-direction: reverse;
+  }
+  .caret {
+    display: inline-block;
+    width: 0.55em;
+    height: 1.05em;
+    margin-left: 2px;
+    vertical-align: text-bottom;
+    background: var(--color-live);
+    animation: blink 1s steps(1) infinite;
+  }
+}
+
+@keyframes blink {
+  50% {
+    opacity: 0;
+  }
+}
+
 @keyframes drift {
   to {
     transform: translate(48px, 48px);

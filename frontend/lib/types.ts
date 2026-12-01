@@ -87,7 +87,28 @@ export type WebsiteAudit =
       ok: true;
       final_url: string;
       issues: AuditIssue[];
-      html: { platform: string | null; response_ms: number };
-      pagespeed: { available: boolean; error?: string; scores?: Record<string, number | null> };
+      html: { platform: string | null; response_ms: number; favicon: string | null };
+      pagespeed: {
+        available: boolean;
+        error?: string;
+        scores?: Record<string, number | null>;
+        vitals?: { lcp_ms: number | null; cls: number | null; tbt_ms: number | null };
+      };
     }
   | { ok: false; error: string };
+
+export type ScoreResult = {
+  ok: boolean;
+  score: number;
+  breakdown: { criterion: string; points: number; max: number }[];
+  label: string;
+  stage: string | null;
+};
+
+export type DemoCase = {
+  id: string;
+  title: string;
+  text: string;
+  url: string | null;
+  url_editable: boolean;
+};

@@ -108,7 +108,8 @@ Tables: `runs`, `events`, `approvals`, `deals`, `audit_log`, plus `clients`, `kp
 | `app/` | One folder per page; `globals.css` holds the theme tokens |
 | `components/mission-provider.tsx` | Polls health, metrics, approvals, runs every 4 s; raises toasts |
 | `components/shell/` | Nav, top bar, command palette (Ctrl/Cmd K) |
-| `components/mission/` | Metric strip, count-up, live run trace, website audit panel |
+| `components/mission/` | Launch panel, agent graph, trace, audit card, score card, metrics |
+| `lib/run-state.ts` | Pure functions: events -> graph, timeline, audit, score |
 | `components/approval-card.tsx` | A approves, R rejects, only when the card has focus |
 | `lib/api.ts`, `lib/types.ts` | Typed API client |
 | `hooks/use-run-stream.ts` | SSE consumer for one run |
@@ -116,7 +117,9 @@ Tables: `runs`, `events`, `approvals`, `deals`, `audit_log`, plus `clients`, `kp
 - Colours: signal red = approval gate and risk; cyan = live agent activity; green = pass.
 - Server text is only ever rendered as React text. Never `dangerouslySetInnerHTML`.
 - Built so far: Mission and Approvals. Leads, Reports, Evals and Audit are placeholders.
-- `@xyflow/react` and `recharts` are not installed yet.
+- `@xyflow/react` is pinned to v12. Keep graph nodes in `useNodesState` and replace only
+  `data`, or React Flow hides them.
+- The run stream has no approval decisions, so the gate's count comes from the approvals poll.
 
 ## Conventions
 - Python: type hints everywhere; Pydantic models at every boundary; parameterised SQL only.

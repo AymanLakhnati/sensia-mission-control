@@ -3,6 +3,7 @@
 import type {
   Approval,
   ApprovalStatus,
+  DemoCase,
   EvalScoreboard,
   Health,
   Metrics,
@@ -42,7 +43,15 @@ export const api = {
   health: () => request<Health>("/api/health"),
   metrics: () => request<Metrics>("/api/metrics"),
   runs: (limit = 20) => request<Run[]>(`/api/runs?limit=${limit}`),
-  createRun: (body: { case_id?: string; text?: string; url?: string }) =>
+  cases: () => request<{ disclaimer: string; cases: DemoCase[] }>("/api/cases"),
+  createRun: (body: {
+    case_id?: string;
+    text?: string;
+    url?: string;
+    competitors?: string[];
+    company?: string;
+    sender_email?: string;
+  }) =>
     request<{ run_id: string }>("/api/runs", body),
   streamUrl: (runId: string) => `${API_URL}/api/runs/${encodeURIComponent(runId)}/stream`,
   approvals: (status?: ApprovalStatus) =>

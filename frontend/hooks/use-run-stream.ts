@@ -18,11 +18,14 @@ function reducer(state: State, action: Action): State {
   if (action.kind === "status") return { ...state, status: action.status };
 
   const { event } = action;
-  const last = state.events.at(-1);
-  // Join text fragments from the same agent into one entry.
-  if (event.type === "agent_thinking" && last?.type === event.type && last.agent === event.agent) {
-    const merged = { ...last, data: { delta: `${last.data.delta}${event.data.delta}` } };
-    return { ...state, events: [...state.events.slice(0, -1), merged] };
+  // Join text fragments from one agent, even if another agent's events came in between.
+  if (event.type === "agent_thinking") {
+    const index = state.events.findLastIndex((e) => e.agent === event.agent);
+    const open = state.events[index];
+    if (open?.type === "agent_thinking") {
+      const merged = { ...open, data: { delta: `${open.data.delta}${event.data.delta}` } };
+      return { ...state, events: state.events.with(index, merged) };
+    }
   }
   const status = event.type === "run_finished" ? "done" : state.status;
   return { events: [...state.events, event], status };

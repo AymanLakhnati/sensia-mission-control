@@ -35,7 +35,7 @@ export function TopBar() {
 
   return (
     <header className="sticky top-0 z-20 border-b bg-night/70 backdrop-blur-xl">
-      <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-3 px-4 py-3 md:px-8">
+      <div className="mx-auto flex max-w-[100rem] flex-wrap items-center gap-3 px-4 py-3 md:px-8">
         <p className="mr-auto font-heading text-base font-semibold tracking-tight">
           Sensia <span className="text-muted-foreground">Mission Control</span>
         </p>

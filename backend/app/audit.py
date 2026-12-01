@@ -110,6 +110,21 @@ def _exists(url: str, must_contain: tuple[str, ...]) -> bool:
     return page.status == 200 and any(marker in text for marker in must_contain)
 
 
+def find_favicon(html: str, page_url: str) -> str | None:
+    """The declared icon, else /favicon.ico, and only if it really is an image."""
+    soup = BeautifulSoup(html, "html.parser")
+    declared = next(
+        (t["href"] for t in soup.find_all("link", href=True) if "icon" in (t.get("rel") or [])), None
+    )
+    url = urljoin(page_url, declared or "/favicon.ico")
+    try:
+        icon = net.safe_get(url, timeout=8)
+    except (httpx.HTTPError, net.UnsafeURLError):
+        return None
+    is_image = icon.headers.get("content-type", "").startswith("image/")
+    return icon.url if icon.status == 200 and is_image else None
+
+
 def rank_issues(facts: dict[str, Any], psi: dict[str, Any]) -> list[dict[str, str]]:
     """Turn facts into plain-English issues, most serious first."""
     issues: list[dict[str, str]] = []
@@ -184,6 +199,7 @@ def audit_website(url: str) -> dict[str, Any]:
     facts = parse_html(page.text, page.url)
     facts.update(
         https=page.url.startswith("https://"),
+        favicon=find_favicon(page.text, page.url),
         response_ms=page.elapsed_ms,
         html_kb=round(page.size_bytes / 1024, 1),
         robots_txt=_exists(urljoin(root, "robots.txt"), ("user-agent", "sitemap:")),

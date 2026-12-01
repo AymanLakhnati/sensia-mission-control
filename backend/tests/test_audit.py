@@ -33,10 +33,12 @@ def test_full_audit_ranks_issues_and_caches_psi(sample_html, psi_json):
     respx.get("https://shop.example.com/").respond(200, text=sample_html)
     respx.get("https://shop.example.com/robots.txt").respond(200, text="User-agent: *")
     respx.get("https://shop.example.com/sitemap.xml").respond(404)
+    respx.get("https://shop.example.com/favicon.ico").respond(200, headers={"content-type": "image/x-icon"})
     psi = respx.get(url__startswith=pagespeed.API_URL).respond(200, json=psi_json)
 
     result = audit.audit_website("https://shop.example.com/")
     assert result["ok"] and result["html"]["robots_txt"] and not result["html"]["sitemap_xml"]
+    assert result["html"]["favicon"] == "https://shop.example.com/favicon.ico"
     severities = [i["severity"] for i in result["issues"]]
     assert severities == sorted(severities, key=audit.SEVERITY_ORDER.get)
     assert any("Largest Contentful Paint" in i["message"] for i in result["issues"])
