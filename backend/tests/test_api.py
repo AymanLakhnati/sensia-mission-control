@@ -132,7 +132,9 @@ def test_metrics_shape_and_hours_saved(client):
     start(client, case_id="inject")
     data = client.get("/api/metrics").json()
     assert set(data) == {"runs", "tool_calls", "approvals", "escalations", "eval_pass_rate",
-                         "avg_latency_seconds", "tokens", "est_cost_usd", "est_hours_saved", "assumptions"}
+                         "avg_latency_seconds", "tokens", "est_cost_usd", "est_hours_saved", "assumptions",
+                         "runs_today", "est_cost_today_usd"}
+    assert data["runs_today"] == 3
     assert data["runs"]["total"] == 3 and data["runs"]["by_status"]["escalated"] == 1
     assert data["approvals"]["pending"] == 3 and data["tool_calls"] > 5
     assert data["est_hours_saved"] == round((20 * 0.85 + 60 * 0.85) / 60, 2)
@@ -150,3 +152,10 @@ def test_evals_pass_and_stay_isolated(client):
     assert failed == [] and board["pass_rate"] == 1.0 and board["cases_total"] == 5
     assert client.get("/api/runs").json() == [] and client.get("/api/approvals").json() == []
     assert client.get("/api/metrics").json()["eval_pass_rate"] == 1.0
+
+
+def test_audit_website_only(client):
+    result = client.post("/api/audit-website", json={"url": "https://example.com"}).json()
+    assert result["ok"] and result["issues"]
+    assert client.post("/api/audit-website", json={"url": "http://127.0.0.1:8000"}).json()["ok"] is False
+    assert client.get("/api/approvals").json() == [] and client.get("/api/runs").json() == []

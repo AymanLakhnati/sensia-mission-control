@@ -95,11 +95,28 @@ Tables: `runs`, `events`, `approvals`, `deals`, `audit_log`, plus `clients`, `kp
 | `GET /api/runs/{id}/stream` | SSE, one named event per type. **Client must close on `run_finished`**, or EventSource reconnects and replays |
 | `GET /api/approvals`, `POST /api/approvals/{id}/decision` | approve runs the write at once; `edited_body` allowed; second decision is 409 and logged |
 | `GET /api/metrics`, `GET /api/kpis`, `GET /api/audit` | read-only |
+| `POST /api/audit-website` | audit one URL; no agents, no drafts |
 | `POST /api/evals/run` | five cases in a temporary database; uses real tokens in LIVE mode |
 
 - No authentication (local demo); the approver name is self-declared.
 - Hours saved is an estimate; the assumptions are in `metrics.py` and returned by the API.
 - EUR and USD budgets are converted at fixed demo rates (`seed.AED_PER_UNIT`).
+
+## Frontend (`frontend/`)
+| Path | Job |
+|---|---|
+| `app/` | One folder per page; `globals.css` holds the theme tokens |
+| `components/mission-provider.tsx` | Polls health, metrics, approvals, runs every 4 s; raises toasts |
+| `components/shell/` | Nav, top bar, command palette (Ctrl/Cmd K) |
+| `components/mission/` | Metric strip, count-up, live run trace, website audit panel |
+| `components/approval-card.tsx` | A approves, R rejects, only when the card has focus |
+| `lib/api.ts`, `lib/types.ts` | Typed API client |
+| `hooks/use-run-stream.ts` | SSE consumer for one run |
+
+- Colours: signal red = approval gate and risk; cyan = live agent activity; green = pass.
+- Server text is only ever rendered as React text. Never `dangerouslySetInnerHTML`.
+- Built so far: Mission and Approvals. Leads, Reports, Evals and Audit are placeholders.
+- `@xyflow/react` and `recharts` are not installed yet.
 
 ## Conventions
 - Python: type hints everywhere; Pydantic models at every boundary; parameterised SQL only.
@@ -121,9 +138,9 @@ Run from the repo root (`C:\dev\sensia`; keep it outside OneDrive).
 make setup   # create backend/.venv, install backend and frontend dependencies
 make dev     # backend :8000 and frontend :3000 together (Ctrl+C stops both)
 make test    # backend tests
+make dev API_PORT=8010   # if something else already uses port 8000
 ```
-`make dev` and the frontend half of `make setup` need `frontend/package.json` and
-`backend/app/main.py`, which arrive in later steps. Seed data: `cd backend` then
+Frontend checks (from `frontend/`): `npm run typecheck`, `npm run build`. Seed data: `cd backend` then
 `.venv\Scripts\python -m app.seed`.
 
 TLS note: antivirus HTTPS scanning re-signs certificates, so `app/__init__.py` uses

@@ -7,6 +7,10 @@ PYTHON ?= python3
 VENV_PY := .venv/bin/python
 endif
 
+# If port 8000 is taken: make dev API_PORT=8010
+API_PORT ?= 8000
+export NEXT_PUBLIC_API_URL = http://localhost:$(API_PORT)
+
 .PHONY: setup dev dev-backend dev-frontend test
 
 setup:
@@ -19,7 +23,7 @@ dev:
 	$(MAKE) -j2 dev-backend dev-frontend
 
 dev-backend:
-	cd backend && $(VENV_PY) -m uvicorn app.main:app --reload --port 8000
+	cd backend && $(VENV_PY) -m uvicorn app.main:app --reload --port $(API_PORT)
 
 dev-frontend:
 	npm --prefix frontend run dev -- --port 3000

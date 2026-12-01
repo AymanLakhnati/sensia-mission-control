@@ -4,9 +4,11 @@ Multi-agent growth operations platform with a human approval gate and a full aud
 
 > Demo project. All companies, people and numbers in the seed data are invented.
 
-**Status:** backend complete (tools, agent team, API). No UI yet.
+**Status:** backend complete; UI shell with Mission and Approvals.
 
-API only: `make dev-backend`, then http://localhost:8000/docs
+Port 8000 busy? `make dev API_PORT=8010`
+
+![Mission page](docs/screenshots/mission.png)
 
 ```
 cd backend

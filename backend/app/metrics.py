@@ -30,6 +30,11 @@ def _seconds(run: dict[str, Any]) -> float:
     return delta.total_seconds()
 
 
+def _is_today(run: dict[str, Any]) -> bool:
+    """Today in the server's local time zone."""
+    return datetime.fromisoformat(run["created_at"]).astimezone().date() == datetime.now().astimezone().date()
+
+
 def _counts(conn, sql: str) -> dict[str, int]:
     return {row[0]: row[1] for row in conn.execute(sql)}
 
@@ -42,6 +47,7 @@ def collect() -> dict[str, Any]:
     finished = [r for r in runs if r["finished_at"]]
     statuses = ("pending", "approved", "rejected", "executed", "failed")
     last_eval = db.cache_get("eval:latest")
+    today = [r for r in runs if _is_today(r)]
     return {
         "runs": {
             "total": len(runs),
@@ -57,5 +63,7 @@ def collect() -> dict[str, Any]:
                    "output": sum(r["output_tokens"] for r in runs)},
         "est_cost_usd": round(sum(r["cost_usd"] for r in runs), 4),
         "est_hours_saved": hours_saved(runs),
+        "runs_today": len(today),
+        "est_cost_today_usd": round(sum(r["cost_usd"] for r in today), 4),
         "assumptions": ASSUMPTIONS,
     }

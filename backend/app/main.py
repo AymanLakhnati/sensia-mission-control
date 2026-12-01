@@ -15,8 +15,8 @@ from sse_starlette.sse import EventSourceResponse
 from app import db, evals, kpis, metrics, runner, seed
 from app.agents.cases import CASES, custom_case
 from app.config import get_settings
-from app.models import ApprovalStatus, Decision, RunRequest
-from app.tools import TOOLS, execute_write
+from app.models import ApprovalStatus, AuditWebsiteArgs, Decision, RunRequest
+from app.tools import TOOLS, execute_write, run_tool
 
 
 @asynccontextmanager
@@ -107,6 +107,12 @@ async def stream_run(run_id: str) -> EventSourceResponse:
             yield {"event": event["type"], "data": json.dumps(event, ensure_ascii=False, default=str)}
 
     return EventSourceResponse(messages())
+
+
+@app.post("/api/audit-website")
+def audit_website(request: AuditWebsiteArgs) -> dict:
+    """Audit only: no agents, no drafts. Same SSRF-guarded read tool the auditor uses."""
+    return run_tool("audit_website", request.model_dump())
 
 
 # --- approvals ---
