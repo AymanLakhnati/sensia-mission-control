@@ -130,6 +130,12 @@ Tables: `runs`, `events`, `approvals`, `deals`, `audit_log`, plus `clients`, `kp
 - Secrets live in `.env` (git-ignored). Never commit or log a key.
 - Tests must pass without an API key and without network access.
 
+## Quality gates
+- `make check`: backend tests (including `test_evals.py` and `test_security.py`), frontend
+  typecheck, lint and vitest. CI (`.github/workflows/ci.yml`) runs the same on Python 3.11.
+- `make evals`: prints the scoreboard and writes `backend/evals/report.json` (real audit,
+  needs network). The rules live in `app/evals.py` (`RULES`).
+
 ## Environment variables
 | Name | Default | Purpose |
 |---|---|---|

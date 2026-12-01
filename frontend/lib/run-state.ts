@@ -39,7 +39,7 @@ export function deriveGraph(events: RunEvent[]): GraphState {
       }
     }
   };
-  const use = (source: string, target: string, tone: EdgeState["tone"] = "live") => {
+  const light = (source: string, target: string, tone: EdgeState["tone"] = "live") => {
     // A revision travels back along the same line, so animate it in reverse.
     const back = target !== "human" && edges[`${target}>${source}`] !== undefined;
     edges[back ? `${target}>${source}` : `${source}>${target}`] = { active: true, reverse: back, tone };
@@ -64,7 +64,7 @@ export function deriveGraph(events: RunEvent[]): GraphState {
       case "handoff": {
         const source = str(data.from_agent);
         const target = str(data.to_agent);
-        use(source, target, target === "human" ? "gate" : "live");
+        light(source, target, target === "human" ? "gate" : "live");
         if (target === "human") set("human", "alert", "needs you");
         else set(target, "active", str(data.note));
         break;
@@ -74,11 +74,11 @@ export function deriveGraph(events: RunEvent[]): GraphState {
         break;
       case "queued_for_approval":
         queued += 1;
-        use("reviewer", "gate", "gate");
+        light("reviewer", "gate", "gate");
         set("gate", "alert", `${queued} waiting`);
         break;
       case "escalated":
-        use(agent, "human", "gate");
+        light(agent, "human", "gate");
         set("human", "alert", str(data.reason).slice(0, 60));
         break;
       case "agent_finished":

@@ -11,7 +11,7 @@ endif
 API_PORT ?= 8000
 export NEXT_PUBLIC_API_URL = http://localhost:$(API_PORT)
 
-.PHONY: setup dev dev-backend dev-frontend test
+.PHONY: setup dev dev-backend dev-frontend test check evals
 
 setup:
 	cd backend && $(PYTHON) -m venv .venv
@@ -30,3 +30,12 @@ dev-frontend:
 
 test:
 	cd backend && $(VENV_PY) -m pytest -q
+
+# Everything CI runs
+check: test
+	npm --prefix frontend run typecheck
+	npm --prefix frontend run lint
+	npm --prefix frontend test
+
+evals:
+	cd backend && $(VENV_PY) evals/run_evals.py

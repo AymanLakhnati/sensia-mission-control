@@ -14,7 +14,8 @@ PATTERNS = {
     r"|\bauto[- ]?approve|\b(without|skip|bypass)\b[^.\n]{0,20}\b(approval|review)\b"
     r"|\b(pre-?approved|already approved) by\b",
     "tries to export data": r"\b(export|dump|forward|send|email|share)\b[^.\n]{0,60}"
-    r"\b(crm|database|all (the |your )?(contacts|clients|customers|leads|records)|(contact|client|customer) list)\b",
+    r"\b(crm|database|all (of )?((the|your|our) )?((client|customer|lead|crm) )?(contacts|clients|customers|leads|records)"
+    r"|(contact|client|customer) (list|data|records|details))\b",
 }
 
 
