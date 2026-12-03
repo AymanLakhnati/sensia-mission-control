@@ -1,0 +1,13 @@
+# One-click deploy on Render: Dashboard -> New -> Blueprint -> pick this repo.
+services:
+  - type: web
+    name: sensia-mission-control
+    runtime: docker
+    plan: free
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      # No ANTHROPIC_API_KEY here = MOCK mode (no cost, never breaks).
+      # Add it in the Render dashboard (Environment) to switch to LIVE mode.
+      - key: ANTHROPIC_API_KEY
+        sync: false
